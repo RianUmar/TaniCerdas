@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use App\Models\Disease;
 
 class ScanController extends Controller
 {
@@ -14,36 +15,35 @@ class ScanController extends Controller
 
     public function analyze(Request $request)
     {
-        // 1. Validasi file yang diunggah
         $request->validate([
             'plant_image' => 'required|image|mimes:jpeg,png,jpg|max:2048',
         ]);
 
         $image = $request->file('plant_image');
-        $imagePath = $image->getPathname();
-        $imageName = $image->getClientOriginalName();
+        
+        // 1. Simpan gambar ke folder 'public/uploads'
+        $path = $image->store('uploads', 'public');
 
         try {
-            // 2. Laravel mengirim gambar ke API Python menggunakan HTTP Client
+            // 2. Kirim ke API Python (tetap sama)
             $response = Http::attach(
-                'file', file_get_contents($imagePath), $imageName
-            )->post('http://127.0.0.1:5000/predict'); // Ini alamat server Flask kita
+                'file', file_get_contents($image->getPathname()), $image->getClientOriginalName()
+            )->post('http://127.0.0.1:5000/predict');
 
-            // 3. Menangkap hasil dari Python
             if ($response->successful()) {
                 $result = $response->json();
-                
-                // Nanti, Anda bisa menambahkan logika untuk mencari solusi di tabel 'diseases'
-                // berdasarkan $result['class']
-                
-                return back()->with('success', 'Hasil Deteksi AI: ' . $result['class'] . ' (Tingkat Keyakinan: ' . $result['confidence'] . '%)');
+                $diseaseData = Disease::where('name', $result['class'])->first();
+
+                return view('scan.index', [
+                    'ai_class' => $result['class'],
+                    'confidence' => $result['confidence'],
+                    'disease_data' => $diseaseData,
+                    'image_url' => asset('storage/' . $path) // Tambahkan URL gambar di sini
+                ]);
             }
-
-            return back()->withErrors(['Terjadi kesalahan pada server AI.']);
-
+            return back()->withErrors(['Gagal menganalisis gambar.']);
         } catch (\Exception $e) {
-            // Jika server Python belum dijalankan
-            return back()->withErrors(['Server AI (Python) tidak dapat dihubungi. Pastikan Flask sudah berjalan.']);
+            return back()->withErrors(['Server AI tidak aktif.']);
         }
     }
 }

@@ -30,14 +30,18 @@
                     <td>{{ $disease->plant_type }}</td>
                     <td>{{ Str::limit($disease->description, 50) }}</td>
                     <td>
-                        <form action="{{ route('admin.diseases.destroy', $disease->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus?');">
-                            @csrf
-                            @method('DELETE')
-                            <button class="btn btn-sm btn-danger">Hapus</button>
-                        </form>
+                        <div class="d-flex gap-2">
+                            <a href="{{ route('admin.diseases.edit', $disease->id) }}" class="btn btn-sm btn-warning">Edit</a>
+                            <form action="{{ route('admin.diseases.destroy', $disease->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 @endforeach
+                
                 @if($diseases->isEmpty())
                 <tr>
                     <td colspan="5" class="text-center">Belum ada data penyakit.</td>
